@@ -13,10 +13,11 @@ vs pre-threshold), using the frozen SESOI (`sesoi_c_robust_sd = 0.30` robust SDs
 and the frozen power gate (`power_gate_min = 0.70`).
 
 Verdict tokens (decision is effect-vs-SESOI + power, never p):
-  - UNDERPOWERED        : power to detect the SESOI < power_gate → indeterminate
-  - EFFECT_EXCEEDS_SESOI: |standardised effect| ≥ SESOI and the 99 % CI lower
-                          bound is also ≥ SESOI (robust to sampling)
-  - EFFECT_BELOW_SESOI  : adequately powered but the effect is below the SESOI
+  - EFFECT_EXCEEDS_SESOI: the interval lies entirely at or beyond either
+    threshold (+SESOI or -SESOI). This takes precedence over power.
+  - UNDERPOWERED: inconclusive interval and power below the gate.
+  - EFFECT_BELOW_SESOI: sufficient power but the interval does not establish
+    an effect beyond the threshold. This does not establish equivalence.
 """
 from __future__ import annotations
 
@@ -115,33 +116,44 @@ def effect_size_report(
 
     The p-value is deliberately not part of the decision. ``sesoi_robust_sd`` is
     expressed in robust-SD units (the frozen ORI-C convention).
+
+    Raises ValueError for invalid settings or groups with fewer than two
+    observations, non-finite values or more than one dimension.
     """
     rng = np.random.default_rng() if rng is None else rng
     pre = np.asarray(pre, dtype=float)
     post = np.asarray(post, dtype=float)
     n1, n2 = int(pre.size), int(post.size)
+    if pre.ndim != 1 or post.ndim != 1 or min(n1, n2) < 2:
+        raise ValueError("Each group must be a vector of at least two observations")
+    if not (np.isfinite(pre).all() and np.isfinite(post).all()):
+        raise ValueError("Observations must be finite")
+    if not (0 < ci_level < 1 and 0 < alpha < 1 and 0 <= power_gate <= 1):
+        raise ValueError("Invalid ci_level, alpha or power_gate")
+    if not np.isfinite(sesoi_robust_sd) or sesoi_robust_sd <= 0:
+        raise ValueError("SESOI must be finite and positive")
+    if isinstance(bootstrap_B, bool) or not isinstance(bootstrap_B, (int, np.integer)) or bootstrap_B < 2:
+        raise ValueError("bootstrap_B must be an integer of at least two")
 
-    combined = np.concatenate([pre, post]) if (n1 + n2) else np.array([0.0])
+    combined = np.concatenate([pre, post])
     rsd = _robust_sd(combined)
     rsd = rsd if rsd > 1e-12 else (float(np.std(combined)) or 1.0)
 
-    raw_effect = float(np.mean(post) - np.mean(pre)) if (n1 and n2) else 0.0
+    raw_effect = float(np.mean(post) - np.mean(pre))
     standardised = raw_effect / rsd
     g = hedges_g(pre, post)
 
     # Bootstrap CI on the standardised effect.
-    if n1 >= 2 and n2 >= 2:
-        boots = np.empty(int(bootstrap_B), dtype=float)
-        for b in range(int(bootstrap_B)):
-            rp = rng.choice(pre, size=n1, replace=True)
-            rq = rng.choice(post, size=n2, replace=True)
-            denom = _robust_sd(np.concatenate([rp, rq])) or rsd
-            boots[b] = (np.mean(rq) - np.mean(rp)) / (denom if denom > 1e-12 else rsd)
-        lo_q = (1 - ci_level) / 2.0
-        ci_low = float(np.quantile(boots, lo_q))
-        ci_high = float(np.quantile(boots, 1 - lo_q))
-    else:
-        ci_low = ci_high = standardised
+    boots = np.empty(int(bootstrap_B), dtype=float)
+    for b in range(int(bootstrap_B)):
+        rp = rng.choice(pre, size=n1, replace=True)
+        rq = rng.choice(post, size=n2, replace=True)
+        denom = _robust_sd(np.concatenate([rp, rq])) or rsd
+        boots[b] = (np.mean(rq) - np.mean(rp)) / (denom if denom > 1e-12 else rsd)
+    lo_q = (1 - ci_level) / 2.0
+    ci_low = float(np.quantile(boots, lo_q))
+    ci_high = float(np.quantile(boots, 1 - lo_q))
+
 
     d_obs = cohens_d(pre, post)
     pow_obs = achieved_power(d_obs, n1, n2, alpha)
@@ -151,22 +163,23 @@ def effect_size_report(
         np.sign(ci_low) == np.sign(ci_high)
         and min(abs(ci_low), abs(ci_high)) >= sesoi_robust_sd
     )
+    ci_label = f"{100 * ci_level:.12g}% CI"
     if ci_excludes_sesoi:
-        # Direct, power-independent evidence: the whole 99% CI lies beyond the SESOI.
+        # Direct, power-independent evidence: the whole CI lies beyond the SESOI.
         verdict = "EFFECT_EXCEEDS_SESOI"
-        note = "The full 99% CI for the standardised effect lies beyond the SESOI."
+        note = f"The full {ci_label} for the standardised effect lies beyond the SESOI."
     elif pow_sesoi < power_gate:
         verdict = "UNDERPOWERED"
-        note = (f"99% CI does not exclude the SESOI and power to detect it is "
+        note = (f"{ci_label} does not exclude the SESOI and power to detect it is "
                 f"{pow_sesoi:.2f} < gate {power_gate}; indeterminate, not absence of effect.")
     else:
         verdict = "EFFECT_BELOW_SESOI"
-        note = "Adequately powered, but the effect's 99% CI does not exceed the SESOI."
+        note = f"Adequately powered, but the effect's {ci_label} does not exceed the SESOI."
 
     return EffectSizeReport(
         n_pre=n1, n_post=n2,
-        mean_pre=float(np.mean(pre)) if n1 else 0.0,
-        mean_post=float(np.mean(post)) if n2 else 0.0,
+        mean_pre=float(np.mean(pre)),
+        mean_post=float(np.mean(post)),
         raw_effect=raw_effect,
         robust_sd=float(rsd),
         sesoi_robust_sd=float(sesoi_robust_sd),

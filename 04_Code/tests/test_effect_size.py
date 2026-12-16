@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from oric.effect_size import achieved_power, cohens_d, effect_size_report, hedges_g
 
@@ -73,3 +74,26 @@ def test_decision_never_uses_pvalue():
     rep = effect_size_report(rng.normal(0, 1, 100), rng.normal(0.3, 1, 100))
     assert "p_value" not in rep.to_dict()
     assert "p" not in rep.to_dict()
+
+
+@pytest.mark.parametrize("group", [[], [0], [1, np.nan], [1, np.inf], [[1, 2]]])
+def test_invalid_group_cannot_produce_a_verdict(group):
+    with pytest.raises(ValueError):
+        effect_size_report(group, [2, 3])
+    with pytest.raises(ValueError):
+        effect_size_report([2, 3], group)
+
+
+@pytest.mark.parametrize("options", [
+    {"ci_level": 0}, {"alpha": 1}, {"bootstrap_B": 1}, {"bootstrap_B": 2.5},
+    {"power_gate": -1}, {"sesoi_robust_sd": np.nan},
+])
+def test_invalid_settings_cannot_produce_a_verdict(options):
+    with pytest.raises(ValueError):
+        effect_size_report([0, 1], [2, 3], **options)
+
+
+def test_note_reports_requested_confidence_level():
+    report = effect_size_report([0, 1], [0, 1], ci_level=0.95, bootstrap_B=100,
+                                rng=np.random.default_rng(42))
+    assert "95% CI" in report.note

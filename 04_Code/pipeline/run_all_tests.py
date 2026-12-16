@@ -98,7 +98,7 @@ def _maybe_summary_json(test_dir: Path) -> Optional[Path]:
 def _display_path(path: Path, root: Path) -> str:
     """Return a stable path for manifests without failing on absolute outdirs."""
     try:
-        return str(path.relative_to(root))
+        return path.relative_to(root).as_posix()
     except ValueError:
         return str(path)
 

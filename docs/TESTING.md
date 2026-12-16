@@ -14,6 +14,24 @@ name — there is no `pytestmark` scattered across files.
 `smoke ⊂ full`. `scientific` is disjoint from `full`. `full + scientific = the
 whole suite`.
 
+### Windows temporary paths
+
+If pytest raises `FileNotFoundError` while creating nested CI fixtures such as
+`stability/stability_summary.json`, check the length of the temporary path.
+In PowerShell, run the suite with a short, writable temporary directory.
+The following example uses the parent of the checkout and restores the
+previous setting when the run finishes.
+
+```powershell
+$previousTemp = $env:TMPDIR
+try {
+    $env:TMPDIR = (Resolve-Path ..).Path
+    python -m pytest -ra
+} finally {
+    $env:TMPDIR = $previousTemp
+}
+```
+
 ## Which tier runs where
 
 | Surface | Tier(s) | Notes |

@@ -90,7 +90,7 @@ def test_build_manifest_root_field(tmp_path):
     root.mkdir()
     result = build_manifest(root, exclude_names=set())
     assert "root" in result
-    assert str(root) == result["root"]
+    assert root.as_posix() == result["root"]
 
 
 def test_build_manifest_multiple_excludes(tmp_path):
