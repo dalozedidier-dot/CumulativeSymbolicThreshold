@@ -78,31 +78,36 @@ BIFURCATING: tuple[AccumulationKind, ...] = (
 
 def logistic_growth(t: np.ndarray, lo: float, hi: float, midpoint: float, rate: float) -> np.ndarray:
     """Saturating S-curve in [lo, hi] with a single inflection at ``midpoint``."""
-    return lo + (hi - lo) / (1.0 + np.exp(-rate * (t - midpoint)))
+    result: np.ndarray = lo + (hi - lo) / (1.0 + np.exp(-rate * (t - midpoint)))
+    return result
 
 
 def gompertz(t: np.ndarray, lo: float, hi: float, b: float, c: float) -> np.ndarray:
     """Gompertz growth: asymmetric saturation, fast-then-slow, single curvature."""
-    return lo + (hi - lo) * np.exp(-b * np.exp(-c * t))
+    result: np.ndarray = lo + (hi - lo) * np.exp(-b * np.exp(-c * t))
+    return result
 
 
 def exponential_saturation(t: np.ndarray, lo: float, hi: float, rate: float) -> np.ndarray:
     """Bounded exponential approach to an asymptote (fastest rate at t=0)."""
-    return hi - (hi - lo) * np.exp(-rate * t)
+    result: np.ndarray = hi - (hi - lo) * np.exp(-rate * t)
+    return result
 
 
 def linear_ramp(t: np.ndarray, lo: float, hi: float) -> np.ndarray:
     """Constant-rate monotone trend (no saturation, no break)."""
     n = t.size
     span = max(1, n - 1)
-    return lo + (hi - lo) * (t / span)
+    result: np.ndarray = lo + (hi - lo) * (t / span)
+    return result
 
 
 def sharp_regime_switch(t: np.ndarray, lo: float, hi: float, switch_frac: float, sharpness: float) -> np.ndarray:
     """Flat at ``lo`` → steep localized jump → flat at ``hi`` (a genuine break)."""
     n = t.size
     mid = switch_frac * (n - 1)
-    return lo + (hi - lo) / (1.0 + np.exp(-sharpness * (t - mid)))
+    result: np.ndarray = lo + (hi - lo) / (1.0 + np.exp(-sharpness * (t - mid)))
+    return result
 
 
 # ---------------------------------------------------------------------------

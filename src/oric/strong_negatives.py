@@ -95,7 +95,8 @@ def _scale_to_demand(x: np.ndarray) -> np.ndarray:
     if hi_x - lo_x < 1e-12:
         return np.full_like(x, 0.5 * (_DEMAND_LO + _DEMAND_HI))
     z = (x - lo_x) / (hi_x - lo_x)
-    return _DEMAND_LO + (_DEMAND_HI - _DEMAND_LO) * z
+    result: np.ndarray = _DEMAND_LO + (_DEMAND_HI - _DEMAND_LO) * z
+    return result
 
 
 def _pink_noise(n: int, rng: np.random.Generator) -> np.ndarray:

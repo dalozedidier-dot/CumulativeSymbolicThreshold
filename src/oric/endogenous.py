@@ -106,7 +106,8 @@ def _hill(C: np.ndarray | float, r: float, h: float, p: float) -> np.ndarray | f
 
 def field(C: np.ndarray | float, a: float, cfg: EndogenousConfig) -> np.ndarray | float:
     """The deterministic vector field f(C; a) = a − b·C + r·C^p/(C^p+h^p)."""
-    return a - cfg.b * np.asarray(C, dtype=float) + _hill(C, cfg.r, cfg.h, cfg.hill_p)
+    result: np.ndarray | float = a - cfg.b * np.asarray(C, dtype=float) + _hill(C, cfg.r, cfg.h, cfg.hill_p)
+    return result
 
 
 def equilibria(a: float, cfg: EndogenousConfig, *, c_max: float | None = None,
